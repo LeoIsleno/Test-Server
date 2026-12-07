@@ -9,7 +9,17 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
 from faster_whisper import WhisperModel
+
+
+def cargar_audio(path: Path) -> np.ndarray:
+    """Decodifica con ffmpeg a 16 kHz mono float32 (evita depender de PyAV)."""
+    raw = subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path),
+         "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
+        capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
 
 
 def hay_gpu() -> bool:
@@ -44,7 +54,7 @@ def main() -> None:
 
     model = WhisperModel(modelo, device=device, compute_type=ctype)
     segments, info = model.transcribe(
-        str(audio),
+        cargar_audio(audio),
         language="es",
         vad_filter=True,
         beam_size=5,
